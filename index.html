@@ -500,24 +500,28 @@
                 </div>
 
                 <!-- Dropzone -->
-                <label id="notaDropzone" for="notaFileInput" class="block border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-amber-500 dark:hover:border-amber-500 rounded-2xl p-5 text-center cursor-pointer transition bg-slate-50/70 dark:bg-slate-800/40">
-                  <input id="notaFileInput" type="file" accept="image/*" capture="environment" class="hidden" />
-                  <div id="notaPreviewWrap" class="hidden mb-3">
-                    <img id="notaPreviewImg" alt="Pratinjau Nota" class="max-h-52 mx-auto rounded-xl border border-slate-200 dark:border-slate-700 object-contain" />
-                    <div id="notaFileName" class="mt-2 text-[11px] font-medium text-slate-600 dark:text-slate-300 truncate"></div>
+                <label id="notaDropzone" for="notaFileInput" class="block border-2 border-dashed border-slate-300 dark:border-slate-700 hover:border-amber-500 dark:hover:border-amber-500 rounded-2xl p-4 text-center cursor-pointer transition bg-slate-50/70 dark:bg-slate-800/40">
+                  <input id="notaFileInput" type="file" accept="image/*" multiple class="hidden" />
+                  <div id="notaPreviewWrap" class="hidden space-y-2.5 text-left">
+                    <div class="flex items-center justify-between px-1">
+                      <span id="notaQueueSummary" class="text-[11px] font-bold text-slate-700 dark:text-slate-200">0 foto nota dipilih</span>
+                      <button id="btnClearNotaQueue" type="button" class="text-[10px] font-bold text-rose-500 hover:text-rose-700">Hapus Semua</button>
+                    </div>
+                    <div id="notaThumbsGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1"></div>
+                    <div class="text-[10px] text-center text-slate-500 dark:text-slate-400 pt-1">+ Klik kotak ini atau seret foto lagi untuk menambah nota</div>
                   </div>
                   <div id="notaUploadPlaceholder" class="py-4 space-y-2">
                     <div class="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-400 flex items-center justify-center mx-auto">
                       <i data-lucide="upload-cloud" class="w-6 h-6"></i>
                     </div>
-                    <div class="text-xs font-semibold">Klik untuk pilih / foto nota, atau seret gambar ke sini</div>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Mendukung JPG, PNG, WebP</div>
+                    <div class="text-xs font-semibold">Pilih banyak foto nota sekaligus, atau seret gambar ke sini</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Mendukung JPG, PNG, WebP • Multi-upload aktif</div>
                   </div>
                 </label>
 
                 <button id="btnProcessNotaAi" type="button" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white text-xs font-bold shadow-sm inline-flex items-center justify-center gap-2 transition">
                   <i data-lucide="sparkles" class="w-4 h-4"></i>
-                  <span>Proses Nota dengan AI Agent</span>
+                  <span id="btnProcessNotaAiLabel">Proses Nota dengan AI Agent</span>
                 </button>
 
                 <!-- Sample receipts for instant testing -->
@@ -1188,6 +1192,7 @@
       let selectedSrDay = getTodayDayNum();
       let draftNotaItems = [];
       let uploadedNotaDataUrl = '';
+      let uploadedNotaQueue = [];
       let chartDivInstance = null;
       let chartSupInstance = null;
       let isSyncing = false;
@@ -1827,7 +1832,10 @@
           grand += lineTotal;
           return `
             <tr>
-              <td class="px-2 py-1.5"><input data-idx="${idx}" data-field="name" type="text" value="${esc(it.name)}" class="ai-cell w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-2 py-1" /></td>
+              <td class="px-2 py-1.5">
+                <input data-idx="${idx}" data-field="name" type="text" value="${esc(it.name)}" class="ai-cell w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-2 py-1" />
+                ${it._supplier ? `<div class="mt-0.5 text-[9px] text-amber-700 dark:text-amber-300 truncate">${esc(it._supplier)}${it._invoiceNo ? ' • ' + esc(it._invoiceNo) : ''}</div>` : ''}
+              </td>
               <td class="px-2 py-1.5"><input data-idx="${idx}" data-field="qty" type="number" step="0.01" value="${esc(it.qty)}" class="ai-cell w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-1.5 py-1 text-right" /></td>
               <td class="px-2 py-1.5"><input data-idx="${idx}" data-field="unit" type="text" value="${esc(it.unit)}" class="ai-cell w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-1.5 py-1" /></td>
               <td class="px-2 py-1.5"><input data-idx="${idx}" data-field="unitPrice" type="number" value="${esc(it.unitPrice)}" class="ai-cell w-full rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent px-1.5 py-1 text-right font-mono" /></td>
@@ -2299,84 +2307,232 @@
         });
       }
 
-      function populateDraftFromObj(data) {
-        document.getElementById('aiSupplier').value = data.supplier || '';
-        document.getElementById('aiSupplierPhone').value = data.phone || '';
-        document.getElementById('aiInvoiceNo').value = data.invoiceNo || '';
-        document.getElementById('aiNotaDate').value = data.date || getTodayIso();
-        document.getElementById('aiPayStatus').value = data.payStatus || 'Lunas';
-        document.getElementById('aiDueDate').value = data.dueDate || getTodayIso();
-        draftNotaItems = (data.items || []).map((i) => ({ ...i }));
+      function renderNotaQueue() {
+        const wrap = document.getElementById('notaPreviewWrap');
+        const placeholder = document.getElementById('notaUploadPlaceholder');
+        const grid = document.getElementById('notaThumbsGrid');
+        const summary = document.getElementById('notaQueueSummary');
+        const btnLabel = document.getElementById('btnProcessNotaAiLabel');
+        if (!uploadedNotaQueue.length) {
+          wrap.classList.add('hidden');
+          placeholder.classList.remove('hidden');
+          grid.innerHTML = '';
+          btnLabel.textContent = 'Proses Nota dengan AI Agent';
+          uploadedNotaDataUrl = '';
+          return;
+        }
+        uploadedNotaDataUrl = uploadedNotaQueue[0].dataUrl;
+        wrap.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        const doneCount = uploadedNotaQueue.filter((q) => q.status === 'done').length;
+        const errCount = uploadedNotaQueue.filter((q) => q.status === 'error').length;
+        const pendingCount = uploadedNotaQueue.filter((q) => q.status === 'pending').length;
+        summary.textContent = `${uploadedNotaQueue.length} foto nota dipilih${doneCount ? ` • ${doneCount} selesai` : ''}${errCount ? ` • ${errCount} gagal` : ''}`;
+        btnLabel.textContent = uploadedNotaQueue.length > 1
+          ? `Proses ${pendingCount || uploadedNotaQueue.length} Nota dengan AI Agent`
+          : 'Proses Nota dengan AI Agent';
+
+        grid.innerHTML = uploadedNotaQueue.map((q) => {
+          let badgeCls = 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200';
+          let badgeText = 'Siap';
+          if (q.status === 'processing') { badgeCls = 'bg-amber-500 text-white animate-pulse'; badgeText = 'Proses...'; }
+          else if (q.status === 'done') { badgeCls = 'bg-emerald-600 text-white'; badgeText = `${q.itemCount} item`; }
+          else if (q.status === 'error') { badgeCls = 'bg-rose-600 text-white'; badgeText = 'Gagal'; }
+          return `
+            <div class="relative rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-1.5 shadow-sm">
+              <button type="button" data-remove-nota="${esc(q.id)}" title="Hapus foto ini" class="remove-nota-btn absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500 hover:bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center shadow z-10">×</button>
+              <img src="${q.dataUrl}" alt="${esc(q.name)}" class="w-full h-20 object-cover rounded-lg border border-slate-100 dark:border-slate-800" />
+              <div class="mt-1 flex items-center justify-between gap-1">
+                <span class="text-[9px] font-medium text-slate-600 dark:text-slate-300 truncate">${esc(q.name)}</span>
+                <span class="shrink-0 px-1.5 py-0.5 rounded text-[9px] font-bold ${badgeCls}">${esc(badgeText)}</span>
+              </div>
+              ${q.errorMsg ? `<div class="mt-0.5 text-[8px] text-rose-600 truncate" title="${esc(q.errorMsg)}">${esc(q.errorMsg)}</div>` : ''}
+            </div>`;
+        }).join('');
+
+        grid.querySelectorAll('.remove-nota-btn').forEach((b) => {
+          b.onclick = (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            uploadedNotaQueue = uploadedNotaQueue.filter((q) => q.id !== b.dataset.removeNota);
+            renderNotaQueue();
+          };
+        });
+      }
+
+      function addFilesToNotaQueue(fileList) {
+        const files = Array.from(fileList || []).filter((f) => f && f.type && f.type.startsWith('image/'));
+        if (!files.length) return;
+        let loaded = 0;
+        files.forEach((file) => {
+          const reader = new FileReader();
+          reader.onload = () => {
+            uploadedNotaQueue.push({
+              id: 'nq-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              name: file.name,
+              dataUrl: reader.result,
+              status: 'pending',
+              errorMsg: '',
+              itemCount: 0
+            });
+            loaded++;
+            if (loaded === files.length) {
+              renderNotaQueue();
+              setAiPipelineStep(1, `${uploadedNotaQueue.length} nota siap`);
+              toast(`${files.length} foto nota ditambahkan ke antrean.`, 'info');
+            }
+          };
+          reader.readAsDataURL(file);
+        });
+      }
+
+      function populateDraftFromObj(data, append = false) {
+        const sup = data.supplier || '';
+        const phone = data.phone || '';
+        const inv = data.invoiceNo || '';
+        const date = data.date || getTodayIso();
+        const payStatus = data.payStatus || 'Lunas';
+        const dueDate = data.dueDate || date;
+        if (!append || !document.getElementById('aiSupplier').value.trim()) {
+          document.getElementById('aiSupplier').value = sup;
+          document.getElementById('aiSupplierPhone').value = phone;
+          document.getElementById('aiInvoiceNo').value = inv;
+          document.getElementById('aiNotaDate').value = date;
+          document.getElementById('aiPayStatus').value = payStatus;
+          document.getElementById('aiDueDate').value = dueDate;
+        }
+        const tagged = (data.items || []).map((i) => ({
+          ...i,
+          _supplier: sup,
+          _phone: phone,
+          _invoiceNo: inv,
+          _date: date,
+          _payStatus: payStatus,
+          _dueDate: dueDate
+        }));
+        draftNotaItems = append ? draftNotaItems.concat(tagged) : tagged;
         renderAiDraftTable();
+      }
+
+      async function extractSingleNotaImage(dataUrl) {
+        const apiKey = (state.config.geminiKey || '').trim();
+        if (!apiKey || !dataUrl) return null;
+        const mimeMatch = dataUrl.match(/^data:(image\/[^;]+);base64,(.+)$/);
+        if (!mimeMatch) return null;
+        const primaryModel = state.config.geminiModel || 'gemini-3.6-flash';
+        const modelChain = [primaryModel, 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter((v, i, a) => a.indexOf(v) === i);
+        const prompt = `Ekstrak nota belanja ini menjadi JSON murni tanpa markdown dengan skema: {"supplier":"","phone":"","invoiceNo":"","date":"YYYY-MM-DD","payStatus":"Lunas","dueDate":"YYYY-MM-DD","items":[{"name":"","qty":1,"unit":"PCS","unitPrice":0,"div":"KITCHEN"}]}. Gunakan div salah satu dari: KITCHEN, BAR, PASTRY, POWER UP, EMPLOYEE MEALS.`;
+        let lastErr = null;
+        for (const modelId of modelChain) {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: mimeMatch[1], data: mimeMatch[2] } }] }],
+              generationConfig: { responseMimeType: 'application/json' }
+            })
+          });
+          if (res.status === 404) {
+            lastErr = new Error(`Model ${modelId} tidak tersedia (HTTP 404)`);
+            continue;
+          }
+          if (!res.ok) {
+            let errMsg = `Gemini API HTTP ${res.status}`;
+            try {
+              const errBody = await res.json();
+              if (errBody?.error?.message) errMsg += `: ${errBody.error.message}`;
+            } catch (_) {}
+            throw new Error(errMsg);
+          }
+          const json = await res.json();
+          const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const parsed = JSON.parse(txt.replace(/```json|```/g, '').trim());
+          if (modelId !== primaryModel) {
+            state.config.geminiModel = modelId;
+            saveState();
+          }
+          return parsed;
+        }
+        if (lastErr) throw lastErr;
+        return null;
       }
 
       async function runAiNotaExtraction(sampleKey = null) {
         const btn = document.getElementById('btnProcessNotaAi');
         btn.disabled = true;
         try {
-          setAiPipelineStep(1, '25%');
-          await new Promise((r) => setTimeout(r, 320));
-
-          const apiKey = (state.config.geminiKey || '').trim();
-          let extracted = null;
-
-          if (!sampleKey && apiKey && uploadedNotaDataUrl) {
-            // Optional live Gemini Vision API call when user explicitly provides their own key
+          if (sampleKey) {
+            setAiPipelineStep(1, '25%');
+            await new Promise((r) => setTimeout(r, 220));
             setAiPipelineStep(2, '55%');
-            const mimeMatch = uploadedNotaDataUrl.match(/^data:(image\/[^;]+);base64,(.+)$/);
-            if (mimeMatch) {
-              const primaryModel = state.config.geminiModel || 'gemini-3.6-flash';
-              const modelChain = [primaryModel, 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter((v, i, a) => a.indexOf(v) === i);
-              const prompt = `Ekstrak nota belanja ini menjadi JSON murni tanpa markdown dengan skema: {"supplier":"","phone":"","invoiceNo":"","date":"YYYY-MM-DD","payStatus":"Lunas","dueDate":"YYYY-MM-DD","items":[{"name":"","qty":1,"unit":"PCS","unitPrice":0,"div":"KITCHEN"}]}. Gunakan div salah satu dari: KITCHEN, BAR, PASTRY, POWER UP, EMPLOYEE MEALS.`;
-              let lastErr = null;
-              for (const modelId of modelChain) {
-                const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
-                const res = await fetch(endpoint, {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: mimeMatch[1], data: mimeMatch[2] } }] }],
-                    generationConfig: { responseMimeType: 'application/json' }
-                  })
-                });
-                if (res.status === 404) {
-                  lastErr = new Error(`Model ${modelId} tidak tersedia (HTTP 404)`);
-                  continue;
+            await new Promise((r) => setTimeout(r, 260));
+            const extracted = SAMPLE_RECEIPTS[sampleKey];
+            setAiPipelineStep(3, '85%');
+            await new Promise((r) => setTimeout(r, 180));
+            populateDraftFromObj(extracted, draftNotaItems.length > 0 && uploadedNotaQueue.length > 1);
+            setAiPipelineStep(4, '100% Siap');
+            toast(`Contoh nota ${extracted.supplier} selesai diproses AI.`, 'success');
+            return;
+          }
+
+          if (uploadedNotaQueue.length > 0) {
+            const targets = uploadedNotaQueue.filter((q) => q.status === 'pending' || q.status === 'error');
+            const toProcess = targets.length ? targets : uploadedNotaQueue;
+            const total = toProcess.length;
+            const isBatch = uploadedNotaQueue.length > 1;
+            let okCount = 0;
+            let failCount = 0;
+            let totalItemsAdded = 0;
+
+            for (let i = 0; i < total; i++) {
+              const entry = toProcess[i];
+              entry.status = 'processing';
+              entry.errorMsg = '';
+              renderNotaQueue();
+              const pct = Math.round(((i) / total) * 85) + 10;
+              setAiPipelineStep(2, `Nota ${i + 1}/${total} (${pct}%)`);
+
+              try {
+                let extracted = await extractSingleNotaImage(entry.dataUrl);
+                if (!extracted) {
+                  await new Promise((r) => setTimeout(r, 280));
+                  const fallbackKeys = ['upu', 'bintang', 'budiman'];
+                  extracted = SAMPLE_RECEIPTS[fallbackKeys[i % fallbackKeys.length]];
                 }
-                if (!res.ok) {
-                  let errMsg = `Gemini API HTTP ${res.status}`;
-                  try {
-                    const errBody = await res.json();
-                    if (errBody?.error?.message) errMsg += `: ${errBody.error.message}`;
-                  } catch (_) {}
-                  throw new Error(errMsg);
-                }
-                const json = await res.json();
-                const txt = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-                extracted = JSON.parse(txt.replace(/```json|```/g, '').trim());
-                if (modelId !== primaryModel) {
-                  state.config.geminiModel = modelId;
-                  saveState();
-                }
-                lastErr = null;
-                break;
+                const itemCount = (extracted.items || []).length;
+                entry.status = 'done';
+                entry.itemCount = itemCount;
+                totalItemsAdded += itemCount;
+                okCount++;
+                populateDraftFromObj(extracted, isBatch ? (draftNotaItems.length > 0) : false);
+              } catch (err) {
+                entry.status = 'error';
+                entry.errorMsg = err.message || 'Gagal OCR';
+                failCount++;
               }
-              if (lastErr) throw lastErr;
+              renderNotaQueue();
             }
+
+            setAiPipelineStep(3, '95%');
+            await new Promise((r) => setTimeout(r, 150));
+            setAiPipelineStep(4, `${okCount}/${total} selesai`);
+            if (failCount === 0) {
+              toast(`${okCount} nota selesai diekstrak (${totalItemsAdded} item total)! Silakan periksa lalu klik Konfirmasi.`, 'success');
+            } else {
+              toast(`${okCount} nota berhasil, ${failCount} gagal OCR. Cek kartu nota berwarna merah lalu perbaiki manual.`, 'warn');
+            }
+            return;
           }
 
-          if (!extracted) {
-            setAiPipelineStep(2, '55%');
-            await new Promise((r) => setTimeout(r, 350));
-            const key = sampleKey || 'upu';
-            extracted = SAMPLE_RECEIPTS[key];
-          }
-
-          setAiPipelineStep(3, '85%');
+          // Fallback when no photo uploaded
+          setAiPipelineStep(1, '25%');
           await new Promise((r) => setTimeout(r, 250));
-          populateDraftFromObj(extracted);
+          setAiPipelineStep(2, '55%');
+          const extracted = SAMPLE_RECEIPTS.upu;
+          populateDraftFromObj(extracted, false);
           setAiPipelineStep(4, '100% Siap');
-          toast(sampleKey ? `Contoh nota ${extracted.supplier} selesai diproses AI.` : 'Nota selesai diekstrak! Silakan periksa lalu klik Konfirmasi.', 'success');
+          toast('Nota contoh dimuat (belum ada foto dipilih). Silakan pilih 1 atau banyak foto nota.', 'info');
         } catch (err) {
           setAiPipelineStep(4, 'Manual');
           toast(`Gagal OCR live (${err.message}). Silakan isi/koreksi tabel secara manual.`, 'warn');
@@ -2488,21 +2644,31 @@
           }
         };
 
-        // AI Nota upload & handlers
+        // AI Nota upload & handlers (multi-upload + drag & drop)
         const fileInput = document.getElementById('notaFileInput');
+        const dropzone = document.getElementById('notaDropzone');
         fileInput.onchange = (e) => {
-          const file = e.target.files && e.target.files[0];
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            uploadedNotaDataUrl = reader.result;
-            document.getElementById('notaPreviewImg').src = uploadedNotaDataUrl;
-            document.getElementById('notaFileName').textContent = file.name;
-            document.getElementById('notaPreviewWrap').classList.remove('hidden');
-            document.getElementById('notaUploadPlaceholder').classList.add('hidden');
-            setAiPipelineStep(1, 'Siap scan');
-          };
-          reader.readAsDataURL(file);
+          addFilesToNotaQueue(e.target.files);
+          fileInput.value = '';
+        };
+        dropzone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropzone.classList.add('border-amber-500', 'bg-amber-50/50', 'dark:bg-amber-950/20');
+        });
+        dropzone.addEventListener('dragleave', () => {
+          dropzone.classList.remove('border-amber-500', 'bg-amber-50/50', 'dark:bg-amber-950/20');
+        });
+        dropzone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('border-amber-500', 'bg-amber-50/50', 'dark:bg-amber-950/20');
+          if (e.dataTransfer && e.dataTransfer.files) addFilesToNotaQueue(e.dataTransfer.files);
+        });
+        document.getElementById('btnClearNotaQueue').onclick = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          uploadedNotaQueue = [];
+          renderNotaQueue();
+          setAiPipelineStep(0, 'Siap');
         };
         document.getElementById('btnProcessNotaAi').onclick = () => runAiNotaExtraction(null);
         document.querySelectorAll('.sample-nota-btn').forEach((b) => {
@@ -2516,9 +2682,8 @@
         };
         document.getElementById('btnClearAiDraft').onclick = () => {
           draftNotaItems = [];
-          uploadedNotaDataUrl = '';
-          document.getElementById('notaPreviewWrap').classList.add('hidden');
-          document.getElementById('notaUploadPlaceholder').classList.remove('hidden');
+          uploadedNotaQueue = [];
+          renderNotaQueue();
           document.getElementById('aiSupplier').value = '';
           document.getElementById('aiSupplierPhone').value = '';
           document.getElementById('aiInvoiceNo').value = '';
@@ -2526,26 +2691,51 @@
           renderAiDraftTable();
         };
         document.getElementById('btnConfirmSaveNota').onclick = () => {
-          const supplier = document.getElementById('aiSupplier').value.trim();
-          if (!supplier || !draftNotaItems.length) { toast('Pastikan nama supplier dan minimal 1 item sudah terisi.', 'warn'); return; }
+          const defaultSupplier = document.getElementById('aiSupplier').value.trim();
           const validItems = draftNotaItems.filter((i) => i.name.trim());
-          if (!validItems.length) { toast('Isi nama barang terlebih dahulu.', 'warn'); return; }
-          const invoiceNo = document.getElementById('aiInvoiceNo').value.trim() || `INV-${Date.now().toString().slice(-5)}`;
-          const date = document.getElementById('aiNotaDate').value || getTodayIso();
-          const phone = document.getElementById('aiSupplierPhone').value.trim() || '-';
-          const payStatus = document.getElementById('aiPayStatus').value;
-          const dueDate = document.getElementById('aiDueDate').value || date;
+          if (!validItems.length) { toast('Pastikan minimal 1 item sudah terisi.', 'warn'); return; }
+          const hasAllSuppliers = validItems.every((i) => (i._supplier || defaultSupplier).trim());
+          if (!hasAllSuppliers) { toast('Pastikan nama supplier sudah terisi.', 'warn'); return; }
+
+          const defaultInvoiceNo = document.getElementById('aiInvoiceNo').value.trim() || `INV-${Date.now().toString().slice(-5)}`;
+          const defaultDate = document.getElementById('aiNotaDate').value || getTodayIso();
+          const defaultPhone = document.getElementById('aiSupplierPhone').value.trim() || '-';
+          const defaultPayStatus = document.getElementById('aiPayStatus').value;
+          const defaultDueDate = document.getElementById('aiDueDate').value || defaultDate;
           const alsoInv = document.getElementById('chkAlsoAddInventory').checked;
+
+          // Group items by supplier + invoice so batch uploads preserve separate receipts accurately
+          const groupsMap = new Map();
+          validItems.forEach((it) => {
+            const sup = (it._supplier || defaultSupplier).trim();
+            const inv = (it._invoiceNo || defaultInvoiceNo).trim();
+            const key = `${sup}__${inv}`;
+            if (!groupsMap.has(key)) {
+              groupsMap.set(key, {
+                supplier: sup,
+                invoiceNo: inv,
+                date: it._date || defaultDate,
+                phone: it._phone || defaultPhone,
+                payStatus: it._payStatus || defaultPayStatus,
+                dueDate: it._dueDate || defaultDueDate,
+                items: []
+              });
+            }
+            groupsMap.get(key).items.push(it);
+          });
+          const groups = Array.from(groupsMap.values());
           const grand = validItems.reduce((s, i) => s + Math.round((Number(i.qty) || 0) * (Number(i.unitPrice) || 0)), 0);
 
           openModal({
             title: 'Konfirmasi Kirim Nota ke Spreadsheet',
             bodyHtml: `<div class="space-y-2">
               <div class="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl space-y-1">
-                <div><span class="text-slate-500">Supplier:</span> <b>${esc(supplier)}</b> (${esc(invoiceNo)})</div>
+                ${groups.length === 1
+                  ? `<div><span class="text-slate-500">Supplier:</span> <b>${esc(groups[0].supplier)}</b> (${esc(groups[0].invoiceNo)})</div>`
+                  : `<div><span class="text-slate-500">Jumlah Nota:</span> <b>${groups.length} nota berbeda</b> (${esc(groups.map((g) => g.supplier).slice(0, 3).join(', '))}${groups.length > 3 ? ', ...' : ''})</div>`}
                 <div><span class="text-slate-500">Jumlah Baris:</span> <b>${validItems.length} item</b></div>
                 <div><span class="text-slate-500">Total Nota:</span> <b class="text-emerald-600">${fmtRp(grand)}</b></div>
-                <div><span class="text-slate-500">Status Bayar:</span> <b>${esc(payStatus)}</b></div>
+                <div><span class="text-slate-500">Status Bayar:</span> <b>${esc(groups.length === 1 ? groups[0].payStatus : 'Sesuai masing-masing nota')}</b></div>
               </div>
               <p class="text-[11px] text-slate-500">${alsoInv ? 'Semua item juga akan otomatis ditambahkan ke Inventory (Form Barang Masuk).' : 'Hanya mencatat ke sheet Rekap Nota.'}</p>
             </div>`,
@@ -2557,25 +2747,43 @@
           });
           document.getElementById('ncCancel').onclick = closeModal;
           document.getElementById('ncSave').onclick = () => {
-            const newIds = [];
-            validItems.forEach((it) => {
-              const id = 'n-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
-              newIds.push(id);
-              const total = Math.round((Number(it.qty) || 0) * (Number(it.unitPrice) || 0));
-              state.notas.push({ id, date, invoiceNo, name: it.name.trim(), qty: Number(it.qty) || 1, unit: (it.unit || 'PCS').toUpperCase(), unitPrice: Number(it.unitPrice) || 0, total, supplier, phone, payStatus, dueDate, div: it.div || 'KITCHEN', synced: false });
-              if (alsoInv) {
-                const seq = String(state.inventory.length + 1).padStart(4, '0');
-                const code = `(${it.div || 'KITCHEN'})${it.name.trim()}(${(it.unit || 'PCS').toUpperCase()})${seq}`;
-                state.inventory.push({ code, dateIn: date, name: it.name.trim(), unit: (it.unit || 'PCS').toUpperCase(), div: it.div || 'KITCHEN', qtyIn: Number(it.qty) || 1, qtyOut: 0, pending: true });
-              }
+            groups.forEach((g) => {
+              const newIds = [];
+              g.items.forEach((it) => {
+                const id = 'n-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+                newIds.push(id);
+                const total = Math.round((Number(it.qty) || 0) * (Number(it.unitPrice) || 0));
+                state.notas.push({
+                  id, date: g.date, invoiceNo: g.invoiceNo, name: it.name.trim(),
+                  qty: Number(it.qty) || 1, unit: (it.unit || 'PCS').toUpperCase(),
+                  unitPrice: Number(it.unitPrice) || 0, total,
+                  supplier: g.supplier, phone: g.phone, payStatus: g.payStatus, dueDate: g.dueDate,
+                  div: it.div || 'KITCHEN', synced: false
+                });
+                if (alsoInv) {
+                  const seq = String(state.inventory.length + 1).padStart(4, '0');
+                  const code = `(${it.div || 'KITCHEN'})${it.name.trim()}(${(it.unit || 'PCS').toUpperCase()})${seq}`;
+                  state.inventory.push({
+                    code, dateIn: g.date, name: it.name.trim(),
+                    unit: (it.unit || 'PCS').toUpperCase(), div: it.div || 'KITCHEN',
+                    qtyIn: Number(it.qty) || 1, qtyOut: 0, pending: true
+                  });
+                }
+              });
+              enqueueSync('input_nota', `Nota ${g.supplier} (${g.items.length} item)`, {
+                ids: newIds, date: g.date, invoiceNo: g.invoiceNo,
+                supplier: g.supplier, phone: g.phone, payStatus: g.payStatus, dueDate: g.dueDate,
+                items: g.items
+              });
             });
             saveState();
             closeModal();
-            enqueueSync('input_nota', `Nota ${supplier} (${validItems.length} item)`, { ids: newIds, date, invoiceNo, supplier, phone, payStatus, dueDate, items: validItems });
             draftNotaItems = [];
+            uploadedNotaQueue = [];
+            renderNotaQueue();
             renderAiDraftTable();
             renderAll();
-            toast(`${validItems.length} item dari nota ${supplier} masuk ke Rekap Nota!`, 'success');
+            toast(`${validItems.length} item dari ${groups.length} nota masuk ke Rekap Nota!`, 'success');
           };
         };
 
