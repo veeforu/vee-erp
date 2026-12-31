@@ -1086,8 +1086,8 @@
       const DEFAULT_CONFIG = {
         sheetAbsenId: '1MLTyPt54kymakF8JFgO4Ea4ajctTKqvDE9XFPn5sWOs',
         sheetGudangId: '1leu7jkw6lCpt8N8xoAdHybc87eID59SSomDyD4B2_yw',
-        appsScriptUrl: '',
-        geminiKey: '',
+        appsScriptUrl: 'https://script.google.com/macros/s/AKfycbzowDndqQ2YXgN8hSucMMuRZmd0b16DOjwh1Fn-Q8pAuWl7miXQ1y4yIy7boZIPtqKa4A/exec',
+        geminiKey: 'AQ.Ab8RN6I71_EnkmZc2Emygdu3lhW3UXUInrsa4MQuowIPz2nw1Q',
         geminiModel: 'gemini-3.6-flash',
         adminPin: '1234',
         workDays: 26,
@@ -1247,6 +1247,12 @@
             }
             if (!mergedCfg.sheetGudangId || mergedCfg.sheetGudangId === '1gId8wgYgwsZm33eM6_FZ9q39RviNsVacsWGmoYsbJqM') {
               mergedCfg.sheetGudangId = DEFAULT_CONFIG.sheetGudangId;
+            }
+            if (!mergedCfg.appsScriptUrl) {
+              mergedCfg.appsScriptUrl = DEFAULT_CONFIG.appsScriptUrl;
+            }
+            if (!mergedCfg.geminiKey) {
+              mergedCfg.geminiKey = DEFAULT_CONFIG.geminiKey;
             }
             return { ...getSeedData(), ...parsed, config: mergedCfg };
           }
