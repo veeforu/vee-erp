@@ -335,8 +335,8 @@
           <h2 class="font-bold text-sm mb-3">Catatan Sinkronisasi & Sistem</h2>
           <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
             <div class="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-900/50">
-              <div class="font-semibold text-amber-900 dark:text-amber-200">Cek GajiPokok EMP002</div>
-              <p class="mt-1 text-amber-800/80 dark:text-amber-300/80">SERLY DARMELITA tercatat <b>Rp 10</b> di sheet Master_Karyawan asli. Perbarui di tab Master Karyawan bila salah ketik.</p>
+              <div class="font-semibold text-amber-900 dark:text-amber-200">Status Database Awal</div>
+              <p class="mt-1 text-amber-800/80 dark:text-amber-300/80">Data lokal dimulai kosong mengikuti kedua spreadsheet Anda. Klik <b>Sync</b> untuk menarik pembaruan terbaru dari Google Sheets.</p>
             </div>
             <div class="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200/70 dark:border-blue-900/50">
               <div class="font-semibold text-blue-900 dark:text-blue-200">Data Offline-First & Preview</div>
@@ -1082,7 +1082,7 @@
       'use strict';
 
       // ---------- SAFE STORAGE ----------
-      const STORAGE_KEY = 'jiwa_raga_erp_state_v1';
+      const STORAGE_KEY = 'jiwa_raga_erp_state_v2';
       const DEFAULT_CONFIG = {
         sheetAbsenId: '1MLTyPt54kymakF8JFgO4Ea4ajctTKqvDE9XFPn5sWOs',
         sheetGudangId: '1leu7jkw6lCpt8N8xoAdHybc87eID59SSomDyD4B2_yw',
@@ -1104,62 +1104,19 @@
         OFF: { label: 'Libur', in: '-', out: '-', cls: 'bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300' }
       };
 
-      // Grounded seed data from user's Drive spreadsheets & transcripts (no personal emails/phones/addresses)
+      // Default state starts empty to mirror the live blank spreadsheets 1:1
       function getSeedData() {
-        const today = getTodayIso();
         return {
           config: { ...DEFAULT_CONFIG },
           theme: 'light',
           role: 'admin', // admin mode has auto-sync OFF
           sidebarPinned: false,
           srUnlocked: false,
-          employees: [
-            { nik: 'EMP001', name: 'TRI WULAN PUTRI', div: 'Back Office', role: 'Finance', shift: 'P', gajiPokok: 4000000, tunjangan: 300000, uangMakan: 20000, tarifLembur: 20000, potTelat: 20000, potAbsen: 100000, bpjs: 100000 },
-            { nik: 'EMP002', name: 'SERLY DARMELITA', div: 'Barista & Cashier', role: 'Barista & Cashier', shift: 'P', gajiPokok: 10, tunjangan: 300000, uangMakan: 20000, tarifLembur: 20000, potTelat: 20000, potAbsen: 100000, bpjs: 100000, note: 'Cek GajiPokok Rp 10 di sheet' },
-            { nik: 'EMP003', name: 'DWINA PUTRI', div: 'Kitchen', role: 'Checker', shift: 'OFF', gajiPokok: 2600000, tunjangan: 250000, uangMakan: 20000, tarifLembur: 18000, potTelat: 20000, potAbsen: 90000, bpjs: 100000 },
-            { nik: 'EMP004', name: 'KHATRINA AGHDA LAUREND', div: 'Kitchen', role: 'Checker', shift: 'P', gajiPokok: 2700000, tunjangan: 300000, uangMakan: 20000, tarifLembur: 20000, potTelat: 20000, potAbsen: 95000, bpjs: 100000 },
-            { nik: 'EMP005', name: 'MELLY PUTRI', div: 'Kitchen', role: 'Checker', shift: 'S', gajiPokok: 3500000, tunjangan: 500000, uangMakan: 25000, tarifLembur: 25000, potTelat: 25000, potAbsen: 125000, bpjs: 150000 },
-            { nik: 'EMP006', name: 'ADIFA DIANTARA', div: 'Kitchen', role: 'Cook Helper', shift: 'P', gajiPokok: 3500000, tunjangan: 500000, uangMakan: 25000, tarifLembur: 25000, potTelat: 25000, potAbsen: 125000, bpjs: 150000 },
-            { nik: 'EMP007', name: 'AGUSTIAN', div: 'Kitchen', role: 'Cook Helper', shift: 'S', gajiPokok: 3500000, tunjangan: 500000, uangMakan: 25000, tarifLembur: 25000, potTelat: 25000, potAbsen: 125000, bpjs: 150000 },
-            { nik: 'EMP008', name: 'ANDRE ARTHA MULIA', div: 'Kitchen', role: 'Cook Helper', shift: 'P', gajiPokok: 2800000, tunjangan: 300000, uangMakan: 20000, tarifLembur: 20000, potTelat: 20000, potAbsen: 100000, bpjs: 100000 },
-            { nik: 'EMP009', name: 'MUHAMMAD FAUZAN ILHAM', div: 'Kitchen', role: 'Cook Helper', shift: 'S', gajiPokok: 2800000, tunjangan: 300000, uangMakan: 20000, tarifLembur: 20000, potTelat: 20000, potAbsen: 100000, bpjs: 100000 },
-            { nik: 'EMP011', name: 'KEVIN', div: 'Kitchen', role: 'Cook', shift: 'S', gajiPokok: 2800000, tunjangan: 300000, uangMakan: 20000, tarifLembur: 20000, potTelat: 20000, potAbsen: 100000, bpjs: 100000 },
-            { nik: 'EMP016', name: 'ADINDA PUTRI CHANIA', div: 'Kitchen', role: 'Pastry', shift: 'P', gajiPokok: 2800000, tunjangan: 300000, uangMakan: 20000, tarifLembur: 20000, potTelat: 20000, potAbsen: 100000, bpjs: 100000 },
-            { nik: 'EMP020', name: 'YUDA MARTA SAPUTRA', div: 'Waiters', role: 'Steward', shift: 'P', gajiPokok: 2800000, tunjangan: 300000, uangMakan: 20000, tarifLembur: 20000, potTelat: 20000, potAbsen: 100000, bpjs: 100000 },
-            { nik: 'EMP021', name: 'AREL SETYAWAN', div: 'Power Up', role: 'Power Up', shift: 'P', gajiPokok: 2700000, tunjangan: 300000, uangMakan: 20000, tarifLembur: 20000, potTelat: 20000, potAbsen: 95000, bpjs: 100000 },
-            { nik: 'EMP022', name: 'REFHALL ANTHONIO', div: 'Power Up', role: 'Power Up', shift: 'P', gajiPokok: 2600000, tunjangan: 250000, uangMakan: 20000, tarifLembur: 18000, potTelat: 20000, potAbsen: 90000, bpjs: 100000 }
-          ],
-          attendances: [
-            { id: 'att-1', date: '2026-12-22', nik: 'EMP001', name: 'TRI WULAN PUTRI', div: 'Back Office', shift: 'P', inTime: '21:57', breakStart: '-', breakEnd: '-', outTime: '-', status: 'Terlambat', synced: true },
-            { id: 'att-2', date: '2026-12-22', nik: 'EMP004', name: 'KHATRINA AGHDA LAUREND', div: 'Kitchen', shift: 'P', inTime: '21:57', breakStart: '21:58', breakEnd: '-', outTime: '-', status: 'Terlambat', synced: true },
-            { id: 'att-3', date: '2026-12-22', nik: 'EMP002', name: 'SERLY DARMELITA', div: 'Barista & Cashier', shift: 'P', inTime: '21:57', breakStart: '21:58', breakEnd: '-', outTime: '-', status: 'Terlambat', synced: true }
-          ],
-          inventory: [
-            { code: '(EMPLOYEE MEALS)Telur(PAPAN)0001', dateIn: '2026-10-01', name: 'Telur', unit: 'PAPAN', div: 'EMPLOYEE MEALS', qtyIn: 3, qtyOut: 2, pending: false },
-            { code: '(KITCHEN)Basil Leaves Jays 20 Gr(BOTOL)0002', dateIn: '2026-10-02', name: 'Basil Leaves Jays 20 Gr', unit: 'BOTOL', div: 'KITCHEN', qtyIn: 1, qtyOut: 0, pending: false },
-            { code: '(KITCHEN)Royco Sapi 220 Gr(PACK)0006', dateIn: '2026-10-02', name: 'Royco Sapi 220 Gr', unit: 'PACK', div: 'KITCHEN', qtyIn: 4, qtyOut: 2, pending: false },
-            { code: '(KITCHEN)Merica Putih Halus Abrofood 1000 Gr(PACK)0007', dateIn: '2026-10-02', name: 'Merica Putih Halus Abrofood 1000 Gr', unit: 'PACK', div: 'KITCHEN', qtyIn: 2, qtyOut: 1, pending: false },
-            { code: '(PASTRY)Tepung Tapioka Tani 500 Gr(PACK)0010', dateIn: '2026-10-02', name: 'Tepung Tapioka Tani 500 Gr', unit: 'PACK', div: 'PASTRY', qtyIn: 5, qtyOut: 0, pending: false },
-            { code: '(BAR)Powder Red Velvet Revoneiro 500 Gr(PACK)0012', dateIn: '2026-10-02', name: 'Powder Red Velvet Revoneiro 500 Gr', unit: 'PACK', div: 'BAR', qtyIn: 6, qtyOut: 2, pending: false },
-            { code: '(BAR)Powder Taro Revoneiro 500 Gr(PACK)0013', dateIn: '2026-10-02', name: 'Powder Taro Revoneiro 500 Gr', unit: 'PACK', div: 'BAR', qtyIn: 5, qtyOut: 1, pending: false },
-            { code: '(KITCHEN)Kotak Burger Toast Coklat(PACK)0018', dateIn: '2026-10-02', name: 'Kotak Burger Toast Coklat', unit: 'PACK', div: 'KITCHEN', qtyIn: 1100, qtyOut: 200, pending: false },
-            { code: '(BAR)Thinwall 150 Ml(PACK)0030', dateIn: '2026-10-14', name: 'Thinwall 150 Ml', unit: 'PACK', div: 'BAR', qtyIn: 14, qtyOut: 0, pending: false },
-            { code: '(BAR)Susu Evaporasi Carnation 405 Gr(KALENG)0031', dateIn: '2026-10-16', name: 'Susu Evaporasi Carnation 405 Gr', unit: 'KALENG', div: 'BAR', qtyIn: 25, qtyOut: 5, pending: false },
-            { code: '(KITCHEN)Tepung Beras Rose Brand 500 Gr(PCS)0048', dateIn: '2026-11-02', name: 'Tepung Beras Rose Brand 500 Gr', unit: 'PCS', div: 'KITCHEN', qtyIn: 20, qtyOut: 3, pending: false }
-          ],
-          srLogs: [
-            { id: 'sr-21-1', srDay: 21, dateIn: '', code: '(KITCHEN)Kentang Shoestring(KG)0696', name: 'Kentang Shoestring', div: 'KITCHEN', qtyOut: 2.5 },
-            { id: 'sr-21-2', srDay: 21, dateIn: '', code: '(KITCHEN)Sabun Colek Ekonomi(PCS)0721', name: 'Sabun Colek Ekonomi', div: 'KITCHEN', qtyOut: 2 },
-            { id: 'sr-31-1', srDay: 31, dateIn: '2026-10-16', code: '(BAR)Susu Evaporasi Carnation 405 Gr(KALENG)0031', name: 'Susu Evaporasi Carnation 405 Gr', div: 'BAR', qtyOut: 2 }
-          ],
-          notas: [
-            { id: 'n-1', date: '2026-12-01', invoiceNo: 'F-MG2.2612.000158', name: 'Gula Pasir 1 kg', qty: 1, unit: 'KG', unitPrice: 19300, total: 19300, supplier: 'Kedai Upu MGR 2', phone: '0852-1234-5516', payStatus: 'Lunas', dueDate: '2026-12-01', div: 'KITCHEN', synced: true },
-            { id: 'n-2', date: '2026-12-01', invoiceNo: 'F-MG2.2612.000158', name: 'Diamond UHT Full Cream 1L', qty: 2, unit: 'KOTAK', unitPrice: 22500, total: 45000, supplier: 'Kedai Upu MGR 2', phone: '0852-1234-5516', payStatus: 'Lunas', dueDate: '2026-12-01', div: 'BAR', synced: true },
-            { id: 'n-3', date: '2026-12-01', invoiceNo: 'F-MG2.2612.000158', name: 'Anchor Salted 200gr', qty: 1, unit: 'PCS', unitPrice: 59000, total: 59000, supplier: 'Kedai Upu MGR 2', phone: '0852-1234-5516', payStatus: 'Lunas', dueDate: '2026-12-01', div: 'PASTRY', synced: true },
-            { id: 'n-4', date: '2026-12-02', invoiceNo: 'R43-021226100', name: 'QQ Jelly Rainbow 3,3kg', qty: 1, unit: 'BOTOL', unitPrice: 125000, total: 125000, supplier: 'Toko Bintang Timur', phone: '081275921551', payStatus: 'Tempo', dueDate: '2027-01-05', div: 'BAR', synced: true },
-            { id: 'n-5', date: '2026-12-02', invoiceNo: 'R43-021226170', name: 'Kara 200ml x10', qty: 1, unit: 'KARTON', unitPrice: 145000, total: 145000, supplier: 'Toko Bintang Timur', phone: '081275921551', payStatus: 'Jatuh Tempo', dueDate: '2026-12-20', div: 'KITCHEN', synced: true },
-            { id: 'n-6', date: '2026-12-02', invoiceNo: 'BDM-0212', name: 'Semangka Merah Non Biji', qty: 1.82, unit: 'KG', unitPrice: 10900, total: 19892, supplier: 'Budiman Swalayan', phone: '-', payStatus: 'Lunas', dueDate: today, div: 'BAR', synced: true }
-          ],
+          employees: [],
+          attendances: [],
+          inventory: [],
+          srLogs: [],
+          notas: [],
           kasbons: [],
           bonuses: [],
           payrollMeta: { status: 'Draft', paidNiks: {}, overrides: {} },
@@ -1471,13 +1428,13 @@
         if (!res.ok) throw new Error(`HTTP ${res.status} saat menarik data`);
         const data = await res.json();
         if (!data || data.ok === false) throw new Error(data?.error || 'Respons Apps Script tidak valid');
-        if (Array.isArray(data.employees) && data.employees.length) state.employees = data.employees;
-        if (Array.isArray(data.attendances) && data.attendances.length) state.attendances = data.attendances;
-        if (Array.isArray(data.kasbons) && data.kasbons.length) state.kasbons = data.kasbons;
-        if (Array.isArray(data.bonuses) && data.bonuses.length) state.bonuses = data.bonuses;
-        if (Array.isArray(data.inventory) && data.inventory.length) state.inventory = data.inventory;
-        if (Array.isArray(data.notas) && data.notas.length) state.notas = data.notas;
-        if (Array.isArray(data.srLogs) && data.srLogs.length) state.srLogs = data.srLogs;
+        if (Array.isArray(data.employees)) state.employees = data.employees;
+        if (Array.isArray(data.attendances)) state.attendances = data.attendances;
+        if (Array.isArray(data.kasbons)) state.kasbons = data.kasbons;
+        if (Array.isArray(data.bonuses)) state.bonuses = data.bonuses;
+        if (Array.isArray(data.inventory)) state.inventory = data.inventory;
+        if (Array.isArray(data.notas)) state.notas = data.notas;
+        if (Array.isArray(data.srLogs)) state.srLogs = data.srLogs;
         if (data.config && typeof data.config === 'object') {
           if (data.config.workDays) state.config.workDays = Number(data.config.workDays) || 26;
           if (data.config.lateTol) state.config.lateTol = Number(data.config.lateTol) || 15;
@@ -1648,7 +1605,7 @@
         const tickColor = isDark ? '#94a3b8' : '#475569';
         const gridColor = isDark ? 'rgba(148,163,184,0.12)' : 'rgba(148,163,184,0.22)';
 
-        const divCounts = DIVISIONS.map((d) => state.employees.filter((e) => e.div === d).length);
+        const divCounts = DIVISIONS.map((d) => state.employees.filter((e) => String(e.div || '').toLowerCase() === d.toLowerCase()).length);
         const ctxDiv = document.getElementById('chartDivision');
         if (ctxDiv) {
           if (chartDivInstance) chartDivInstance.destroy();
@@ -2720,9 +2677,13 @@
             state = getSeedData();
             state.config = keepConfig;
             state.theme = keepTheme;
+            state.employees = [];
             state.attendances = [];
+            state.inventory = [];
             state.notas = [];
             state.srLogs = [];
+            state.kasbons = [];
+            state.bonuses = [];
             state.syncQueue = [];
             saveState();
             renderAll();
