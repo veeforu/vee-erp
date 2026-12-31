@@ -2415,27 +2415,44 @@
       }
 
       async function extractSingleNotaImage(dataUrl) {
-        const apiKey = (state.config.geminiKey || '').trim();
+        const apiKey = (state.config.geminiKey || '').trim().replace(/^["']|["']$/g, '');
         if (!apiKey || !dataUrl) return null;
         const mimeMatch = dataUrl.match(/^data:(image\/[^;]+);base64,(.+)$/);
         if (!mimeMatch) return null;
         const primaryModel = state.config.geminiModel || 'gemini-3.6-flash';
         const modelChain = [primaryModel, 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter((v, i, a) => a.indexOf(v) === i);
         const prompt = `Ekstrak nota belanja ini menjadi JSON murni tanpa markdown dengan skema: {"supplier":"","phone":"","invoiceNo":"","date":"YYYY-MM-DD","payStatus":"Lunas","dueDate":"YYYY-MM-DD","items":[{"name":"","qty":1,"unit":"PCS","unitPrice":0,"div":"KITCHEN"}]}. Gunakan div salah satu dari: KITCHEN, BAR, PASTRY, POWER UP, EMPLOYEE MEALS.`;
+        const reqBody = JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: mimeMatch[1], data: mimeMatch[2] } }] }],
+          generationConfig: { responseMimeType: 'application/json' }
+        });
+
+        // 1) Try native Gemini API (AI Studio) with x-goog-api-key header (required for AQ. Auth keys)
         let lastErr = null;
+        let saw401 = false;
         for (const modelId of modelChain) {
-          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelId}:generateContent`;
           const res = await fetch(endpoint, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: mimeMatch[1], data: mimeMatch[2] } }] }],
-              generationConfig: { responseMimeType: 'application/json' }
-            })
+            headers: {
+              'Content-Type': 'application/json',
+              'x-goog-api-key': apiKey
+            },
+            body: reqBody
           });
           if (res.status === 404) {
             lastErr = new Error(`Model ${modelId} tidak tersedia (HTTP 404)`);
             continue;
+          }
+          if (res.status === 401) {
+            saw401 = true;
+            let errMsg = `Gemini API HTTP 401`;
+            try {
+              const errBody = await res.json();
+              if (errBody?.error?.message) errMsg += `: ${errBody.error.message}`;
+            } catch (_) {}
+            lastErr = new Error(errMsg);
+            break;
           }
           if (!res.ok) {
             let errMsg = `Gemini API HTTP ${res.status}`;
@@ -2454,6 +2471,28 @@
           }
           return parsed;
         }
+
+        // 2) If AQ. key returned 401 on AI Studio, try Vertex AI Express Mode endpoint automatically
+        if (saw401 && apiKey.startsWith('AQ.')) {
+          for (const modelId of modelChain) {
+            const vEndpoint = `https://aiplatform.googleapis.com/v1/publishers/google/models/${modelId}:generateContent?key=${encodeURIComponent(apiKey)}`;
+            try {
+              const vRes = await fetch(vEndpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: reqBody
+              });
+              if (vRes.status === 404) continue;
+              if (vRes.ok) {
+                const vJson = await vRes.json();
+                const vTxt = vJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+                const vParsed = JSON.parse(vTxt.replace(/```json|```/g, '').trim());
+                return vParsed;
+              }
+            } catch (_) { /* fall through to lastErr */ }
+          }
+        }
+
         if (lastErr) throw lastErr;
         return null;
       }
