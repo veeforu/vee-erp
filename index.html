@@ -1091,8 +1091,8 @@
         sheetAbsenId: '1MLTyPt54kymakF8JFgO4Ea4ajctTKqvDE9XFPn5sWOs',
         sheetGudangId: '1leu7jkw6lCpt8N8xoAdHybc87eID59SSomDyD4B2_yw',
         appsScriptUrl: 'https://script.google.com/macros/s/AKfycbzowDndqQ2YXgN8hSucMMuRZmd0b16DOjwh1Fn-Q8pAuWl7miXQ1y4yIy7boZIPtqKa4A/exec',
-        geminiKey: 'AQ.Ab8RN6I71_EnkmZc2Emygdu3lhW3UXUInrsa4MQuowIPz2nw1Q',
-        geminiModel: 'gemini-3.6-flash',
+        geminiKey: 'AQ.Ab8RN6JL9Op-9DavXYtsRP8AosLDyXg7LcrobMD27Wst_c7aSg',
+        geminiModel: 'gemini-3.5-flash-lite',
         adminPin: '1234',
         workDays: 26,
         lateTol: 15,
@@ -1213,8 +1213,9 @@
             if (!mergedCfg.appsScriptUrl) {
               mergedCfg.appsScriptUrl = DEFAULT_CONFIG.appsScriptUrl;
             }
-            if (!mergedCfg.geminiKey) {
+            if (!mergedCfg.geminiKey || mergedCfg.geminiKey === 'AQ.Ab8RN6I71_EnkmZc2Emygdu3lhW3UXUInrsa4MQuowIPz2nw1Q') {
               mergedCfg.geminiKey = DEFAULT_CONFIG.geminiKey;
+              mergedCfg.geminiModel = DEFAULT_CONFIG.geminiModel;
             }
             return { ...getSeedData(), ...parsed, config: mergedCfg };
           }
@@ -2419,8 +2420,8 @@
         if (!apiKey || !dataUrl) return null;
         const mimeMatch = dataUrl.match(/^data:(image\/[^;]+);base64,(.+)$/);
         if (!mimeMatch) return null;
-        const primaryModel = state.config.geminiModel || 'gemini-3.6-flash';
-        const modelChain = [primaryModel, 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.8-flash'].filter((v, i, a) => a.indexOf(v) === i);
+        const primaryModel = state.config.geminiModel || 'gemini-3.5-flash-lite';
+        const modelChain = [primaryModel, 'gemini-3.5-flash-lite', 'gemini-3.6-flash', 'gemini-3.8-flash'].filter((v, i, a) => a.indexOf(v) === i);
         const prompt = `Ekstrak nota belanja ini menjadi JSON murni tanpa markdown dengan skema: {"supplier":"","phone":"","invoiceNo":"","date":"YYYY-MM-DD","payStatus":"Lunas","dueDate":"YYYY-MM-DD","items":[{"name":"","qty":1,"unit":"PCS","unitPrice":0,"div":"KITCHEN"}]}. Gunakan div salah satu dari: KITCHEN, BAR, PASTRY, POWER UP, EMPLOYEE MEALS.`;
         const reqBody = JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }, { inlineData: { mimeType: mimeMatch[1], data: mimeMatch[2] } }] }],
@@ -2440,8 +2441,8 @@
             },
             body: reqBody
           });
-          if (res.status === 404) {
-            lastErr = new Error(`Model ${modelId} tidak tersedia (HTTP 404)`);
+          if (res.status === 404 || res.status === 503) {
+            lastErr = new Error(`Model ${modelId} tidak tersedia (HTTP ${res.status})`);
             continue;
           }
           if (res.status === 401) {
